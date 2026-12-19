@@ -1,0 +1,112 @@
+name: Build NetHunter Kernel (LineageOS 18.1 - wayne)
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: "Ten file defconfig trong arch/arm64/configs/"
+        required: true
+        default: "wayne_defconfig"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Cai goi phu thuoc va cross-compiler ARM64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache cpio curl flex \
+            git kmod libelf-dev libncurses-dev libssl-dev \
+            lz4 python3 u-boot-tools unzip zip \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Keo ma nguon kernel LineageOS 18.1 (sdm660)
+        run: |
+          git clone --depth=1 -b lineage-18.1 \
+            https://github.com kernel
+
+      - name: Kiem tra defconfig va bat cac co NetHunter co ban
+        working-directory: kernel
+        run: |
+          DEFCONFIG="${{ inputs.defconfig }}"
+          if [ ! -f "arch/arm64/configs/${DEFCONFIG}" ]; then
+            echo "Khong tim thay ${DEFCONFIG}. Danh sach defconfig co san:"
+            ls arch/arm64/configs/
+            exit 1
+          fi
+
+          mkdir -p out
+          make O=out ARCH=arm64 "${DEFCONFIG}"
+
+          # Bat cac nhom tinh nang pho bien cho NetHunter (module, mac80211, USB Wi-Fi, HID/configfs, BT)
+          ./scripts/config --file out/.config \
+            -e MODULES \
+            -e MODULE_UNLOAD \
+            -e CFG80211 \
+            -e MAC80211 \
+            -e MAC80211_MESH \
+            -e RFKILL \
+            -e USB_NET_DRIVERS \
+            -e WLAN \
+            -e WLAN_VENDOR_ATHEROS \
+            -m ATH9K_HTC \
+            -e WLAN_VENDOR_MEDIATEK \
+            -m MT7601U \
+            -e WLAN_VENDOR_RALINK \
+            -m RT2X00 \
+            -m RT2800USB \
+            -e WLAN_VENDOR_REALTEK \
+            -m RTL8187 \
+            -e USB_CONFIGFS \
+            -e USB_CONFIGFS_F_HID \
+            -e BT \
+            -e BT_RFCOMM \
+            -e BT_HIDP \
+            -e SYSVIPC \
+            -e NAMESPACES \
+            -e USER_NS \
+            -e PID_NS \
+            -e NET_NS
+
+          make O=out ARCH=arm64 olddefconfig
+
+      - name: Bien dich kernel (Image.gz-dtb) va modules
+        working-directory: kernel
+        run: |
+          make -j"$(nproc --all)" O=out \
+            ARCH=arm64 \
+            SUBARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LOCALVERSION=-NetHunter \
+            Image.gz-dtb modules
+
+          mkdir -p out/modules_stage
+          make O=out ARCH=arm64 INSTALL_MOD_PATH=modules_stage modules_install
+
+      - name: Dong goi AnyKernel3 zip
+        run: |
+          git clone --depth=1 https://github.com ak3
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/
+
+          sed -i 's/do.devicecheck=1/do.devicecheck=1/' ak3/anykernel.sh
+          sed -i 's/device.name1=.*/device.name1=wayne/' ak3/anykernel.sh
+          sed -i 's/device.name2=.*/device.name2=MI 6X/' ak3/anykernel.sh
+          sed -i 's|^BLOCK=.*|BLOCK=/dev/block/bootdevice/by-name/boot;|' ak3/anykernel.sh
+
+          mkdir -p ak3/modules/system/lib/modules
+          find kernel/out/modules_stage -name "*.ko" \
+            -exec cp {} ak3/modules/system/lib/modules/ \;
+
+          cd ak3
+          zip -r9 ../NetHunter-wayne-lineage-18.1.zip . -x ".git*" "README.md" "*placeholder"
+
+      - name: Tai file zip len GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetHunter-wayne-lineage-18.1
+          path: NetHunter-wayne-lineage-18.1.zip
+          retention-days: 14
