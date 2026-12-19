@@ -76,7 +76,16 @@ jobs:
       - name: Bien dich kernel (Image.gz-dtb) va modules
         working-directory: kernel
         run: |
-          set -o pipefail
+          
+         set -o pipefail
+
+          # Dong bo ten hang so bang tan cu (IEEE80211_BAND_*) sang NL80211_BAND_*
+          find net/mac80211 drivers/net/wireless -type f \( -name "*.c" -o -name "*.h" \) -exec sed -i \
+            -e 's/\bIEEE80211_BAND_2GHZ\b/NL80211_BAND_2GHZ/g' \
+            -e 's/\bIEEE80211_BAND_5GHZ\b/NL80211_BAND_5GHZ/g' \
+            -e 's/\bIEEE80211_BAND_60GHZ\b/NL80211_BAND_60GHZ/g' \
+            -e 's/\bIEEE80211_NUM_BANDS\b/NUM_NL80211_BANDS/g' {} +
+
           EXTRA_KCFLAGS="-Wno-error -Wno-address -Wno-array-compare -Wno-array-bounds -Wno-stringop-overflow -Wno-stringop-truncation -Wno-restrict -Wno-dangling-pointer -Wno-use-after-free -Wno-infinite-recursion"
 
           if ! make -j"$(nproc --all)" O=out \
@@ -94,7 +103,6 @@ jobs:
 
           mkdir -p out/modules_stage
           make O=out ARCH=arm64 INSTALL_MOD_PATH=modules_stage modules_install
-
       - name: Dong goi AnyKernel3 zip
         run: |
           GH="https://github.com"
