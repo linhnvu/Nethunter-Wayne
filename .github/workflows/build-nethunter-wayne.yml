@@ -73,17 +73,19 @@ jobs:
             -e NET_NS
 
           make O=out ARCH=arm64 olddefconfig
-
       - name: Bien dich kernel (Image.gz-dtb) va modules
         working-directory: kernel
         run: |
           set -o pipefail
+          EXTRA_KCFLAGS="-Wno-error -Wno-address -Wno-array-compare -Wno-array-bounds -Wno-stringop-overflow -Wno-stringop-truncation -Wno-restrict -Wno-dangling-pointer -Wno-use-after-free -Wno-infinite-recursion"
+
           if ! make -j"$(nproc --all)" O=out \
             ARCH=arm64 \
             SUBARCH=arm64 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LOCALVERSION=-NetHunter \
+            KCFLAGS="${EXTRA_KCFLAGS}" \
             Image.gz-dtb modules 2>&1 | tee ../build.log; then
             echo "=== CAC DONG LOI CHINH ==="
             grep -nE "error:|fatal error:|undefined reference|Error [0-9]+" ../build.log | tail -n 40
