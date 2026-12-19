@@ -77,13 +77,18 @@ jobs:
       - name: Bien dich kernel (Image.gz-dtb) va modules
         working-directory: kernel
         run: |
-          make -j"$(nproc --all)" O=out \
+          set -o pipefail
+          if ! make -j"$(nproc --all)" O=out \
             ARCH=arm64 \
             SUBARCH=arm64 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LOCALVERSION=-NetHunter \
-            Image.gz-dtb modules
+            Image.gz-dtb modules 2>&1 | tee ../build.log; then
+            echo "=== CAC DONG LOI CHINH ==="
+            grep -nE "error:|fatal error:|undefined reference|Error [0-9]+" ../build.log | tail -n 40
+            exit 1
+          fi
 
           mkdir -p out/modules_stage
           make O=out ARCH=arm64 INSTALL_MOD_PATH=modules_stage modules_install
