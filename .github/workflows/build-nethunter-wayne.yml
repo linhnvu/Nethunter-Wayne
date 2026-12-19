@@ -25,8 +25,9 @@ jobs:
 
       - name: Keo ma nguon kernel LineageOS 18.1 (sdm660)
         run: |
+          GH="https://github.com"
           git clone --depth=1 -b lineage-18.1 \
-            https://github.com kernel
+            "${GH}/LineageOS/android_kernel_xiaomi_sdm660.git" kernel
 
       - name: Kiem tra defconfig va bat cac co NetHunter co ban
         working-directory: kernel
@@ -89,8 +90,8 @@ jobs:
 
       - name: Dong goi AnyKernel3 zip
         run: |
-          git clone --depth=1 https://github.com ak3
-          cp kernel/out/arch/arm64/boot/Image.gz-dtb ak3/
+          GH="https://github.com"
+          git clone --depth=1 "${GH}/osm0sis/AnyKernel3.git" ak3
 
           sed -i 's/do.devicecheck=1/do.devicecheck=1/' ak3/anykernel.sh
           sed -i 's/device.name1=.*/device.name1=wayne/' ak3/anykernel.sh
