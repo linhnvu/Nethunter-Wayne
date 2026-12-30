@@ -19,7 +19,7 @@ No `RTL8812AU` symbol or matching driver path was found in the audited kernel tr
 
 GitHub Actions history contains repeated failed builds. A representative log reports undeclared `IEEE80211_BAND_*` identifiers in wireless code after an earlier workflow attempted broad `sed` substitutions. The exact source/API mismatch remains unverified; this pipeline does not perform global identifier substitutions.
 
-The latest real BASE and NETHUNTER runs exposed GCC diagnostics in Qualcomm audio, diag, crypto, QDSP, I2C, fingerprint, and sensor code, plus `stringop-overread` in Ethernet address handling and stale 60 GHz mac80211 enum names. A version-bound patch clarifies control flow, validates original sidetone input, corrects boolean operations and duplicate qualifiers, uses six-byte Ethernet helpers, and references the existing `NL80211_BAND_60GHZ` enum. It is applied only to source commit `2e69f2ae550dcfbde1ffb6daa11492762b122191`, after `git apply --check`; other refs or conflicts fail closed. Device-tree and boot-format files are not modified.
+The latest real BASE and NETHUNTER runs exposed GCC diagnostics in Qualcomm audio, diag, crypto, QDSP, I2C, fingerprint, sensor, and WLED code, plus `stringop-overread` in Ethernet address handling and stale 60 GHz mac80211 enum names. A version-bound patch clarifies control flow, validates original sidetone input, corrects boolean operations and duplicate qualifiers, uses six-byte Ethernet helpers, and references the existing `NL80211_BAND_60GHZ` enum. It is applied only to source commit `2e69f2ae550dcfbde1ffb6daa11492762b122191`, after `git apply --check`; other refs or conflicts fail closed. Device-tree and boot-format files are not modified.
 
 ## Build and artifact behavior
 
