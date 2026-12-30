@@ -193,3 +193,38 @@ diff --git a/sound/soc/msm/qdsp6v2/msm-pcm-voice-v2.c b/sound/soc/msm/qdsp6v2/ms
  static const struct soc_enum msm_tty_mode_enum[] = {
  		SOC_ENUM_SINGLE_EXT(4, tty_mode),
  };
+diff --git a/sound/soc/msm/qdsp6v2/msm-dts-srs-tm-config.c b/sound/soc/msm/qdsp6v2/msm-dts-srs-tm-config.c
+--- a/sound/soc/msm/qdsp6v2/msm-dts-srs-tm-config.c
++++ b/sound/soc/msm/qdsp6v2/msm-dts-srs-tm-config.c
+@@ -292,8 +292,8 @@ static int reg_ion_mem(void)
+ 				 &po.kvaddr);
+ 	if (rc != 0)
+ 		pr_err("%s: failed to allocate memory.\n", __func__);
+-		pr_debug("%s: exited ion_client = %pK, ion_handle = %pK, phys_addr = %lu, length = %d, vaddr = %pK, rc = 0x%x\n",
+-			__func__, ion_client, ion_handle, (long)po.paddr,
+-			(unsigned int)po.size, po.kvaddr, rc);
++	pr_debug("%s: exited ion_client = %pK, ion_handle = %pK, phys_addr = %lu, length = %d, vaddr = %pK, rc = 0x%x\n",
++		__func__, ion_client, ion_handle, (long)po.paddr,
++		(unsigned int)po.size, po.kvaddr, rc);
+ 	return rc;
+ }
+diff --git a/drivers/input/misc/vl53L0/stmvl53l0_module.c b/drivers/input/misc/vl53L0/stmvl53l0_module.c
+--- a/drivers/input/misc/vl53L0/stmvl53l0_module.c
++++ b/drivers/input/misc/vl53L0/stmvl53l0_module.c
+@@ -1875,11 +1875,11 @@ static int stmvl53l0_ioctl_handler(struct file *file,
+ 					"Set Ref : Vhv:%u, PhaseCal:%u\n",
+ 					(uint8_t)parameter.value,
+ 					(uint8_t)parameter.value2);
+-					parameter.status =
+-					    papi_func_tbl->SetRefCalibration(
+-					    vl53l0_dev,
+-					    (uint8_t)(parameter.value),
+-					    (uint8_t)(parameter.value2));
++				parameter.status =
++				    papi_func_tbl->SetRefCalibration(
++				    vl53l0_dev,
++				    (uint8_t)(parameter.value),
++				    (uint8_t)(parameter.value2));
+ 				data->VhvSettings = (uint8_t)parameter.value;
+ 				data->PhaseCal    = (uint8_t)(parameter.value2);
+ 			}
