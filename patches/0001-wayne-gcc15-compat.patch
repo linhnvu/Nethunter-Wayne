@@ -148,3 +148,48 @@ diff --git a/net/mac80211/mlme.c b/net/mac80211/mlme.c
  		chan_increment = 1;
  		break;
  	case NL80211_BAND_5GHZ:
+diff --git a/drivers/i2c/busses/i2c-msm-v2.c b/drivers/i2c/busses/i2c-msm-v2.c
+--- a/drivers/i2c/busses/i2c-msm-v2.c
++++ b/drivers/i2c/busses/i2c-msm-v2.c
+@@ -2871,7 +2871,7 @@ static const struct i2c_algorithm i2c_msm_frmwrk_algrtm = {
+ 	.functionality	= i2c_msm_frmwrk_func,
+ };
+ 
+-static const char const *i2c_msm_adapter_name = "MSM-I2C-v2-adapter";
++static const char *i2c_msm_adapter_name = "MSM-I2C-v2-adapter";
+ 
+ static int i2c_msm_frmwrk_reg(struct platform_device *pdev,
+ 						struct i2c_msm_ctrl *ctrl)
+diff --git a/drivers/input/fingerprint/fpc/fpc1020_platform_tee.c b/drivers/input/fingerprint/fpc/fpc1020_platform_tee.c
+--- a/drivers/input/fingerprint/fpc/fpc1020_platform_tee.c
++++ b/drivers/input/fingerprint/fpc/fpc1020_platform_tee.c
+@@ -80,7 +80,7 @@ struct vreg_config {
+ 	int ua_load;
+ };
+ 
+-static const struct vreg_config const vreg_conf[] = {
++static const struct vreg_config vreg_conf[] = {
+ 	{ "vdd_ana", 1800000UL, 1800000UL, 6000, },
+ #ifndef CONFIG_MACH_MI
+ 	{ "vcc_spi", 1800000UL, 1800000UL, 10, },
+diff --git a/sound/soc/msm/qdsp6v2/msm-pcm-voice-v2.c b/sound/soc/msm/qdsp6v2/msm-pcm-voice-v2.c
+--- a/sound/soc/msm/qdsp6v2/msm-pcm-voice-v2.c
++++ b/sound/soc/msm/qdsp6v2/msm-pcm-voice-v2.c
+@@ -499,7 +499,7 @@ static int msm_voice_sidetone_put(struct snd_kcontrol *kcontrol,
+ 	bool sidetone_enable = ucontrol->value.integer.value[0];
+ 	uint32_t session_id = ALL_SESSION_VSID;
+ 
+-	if (sidetone_enable < 0) {
++	if (ucontrol->value.integer.value[0] < 0) {
+ 		pr_err("%s: Invalid arguments sidetone enable %d\n",
+ 			 __func__, sidetone_enable);
+ 		ret = -EINVAL;
+@@ -623,7 +623,7 @@ done:
+ 
+ 
+ 
+-static const char const *tty_mode[] = {"OFF", "HCO", "VCO", "FULL"};
++static const char *tty_mode[] = {"OFF", "HCO", "VCO", "FULL"};
+ static const struct soc_enum msm_tty_mode_enum[] = {
+ 		SOC_ENUM_SINGLE_EXT(4, tty_mode),
+ };
