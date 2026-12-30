@@ -1,0 +1,45 @@
+diff --git a/sound/soc/codecs/sdm660_cdc/msm-analog-cdc.c b/sound/soc/codecs/sdm660_cdc/msm-analog-cdc.c
+--- a/sound/soc/codecs/sdm660_cdc/msm-analog-cdc.c
++++ b/sound/soc/codecs/sdm660_cdc/msm-analog-cdc.c
+@@ -716,7 +716,8 @@
+-					if (impedance_r == impedance_l)
++					if (impedance_r == impedance_l) {
+ 						dev_dbg(codec->dev,
+ 							"%s: Mono Headset\n",
+ 							__func__);
++					}
+ 						sdm660_cdc->imped_det_pin =
+ 							WCD_MBHC_DET_NONE;
+ 						mbhc->hph_type =
+diff --git a/drivers/char/diag/diagfwd_peripheral.c b/drivers/char/diag/diagfwd_peripheral.c
+--- a/drivers/char/diag/diagfwd_peripheral.c
++++ b/drivers/char/diag/diagfwd_peripheral.c
+@@ -458,10 +458,11 @@
+-			if (fwd_info->type == TYPE_DATA)
++			if (fwd_info->type == TYPE_DATA) {
+ 				temp_buf_upd_1 =
+ 				fwd_info->buf_upd_1_b->data_raw;
+ 				if (peripheral ==
+ 					PERIPHERAL_LPASS)
+ 					temp_buf_upd_2 =
+ 					fwd_info->buf_upd_2_b->data_raw;
++			}
+ 		} else {
+ 			pr_err("diag: In %s, no match for buffer %pK, peripheral %d, type: %d\n",
+ 			       __func__, buf, peripheral,
+diff --git a/net/ethernet/eth.c b/net/ethernet/eth.c
+--- a/net/ethernet/eth.c
++++ b/net/ethernet/eth.c
+@@ -164,9 +164,9 @@
+-	if (unlikely(is_multicast_ether_addr_64bits(eth->h_dest))) {
+-		if (ether_addr_equal_64bits(eth->h_dest, dev->broadcast))
++	if (unlikely(is_multicast_ether_addr(eth->h_dest))) {
++		if (ether_addr_equal(eth->h_dest, dev->broadcast))
+ 			skb->pkt_type = PACKET_BROADCAST;
+ 		else
+ 			skb->pkt_type = PACKET_MULTICAST;
+ 	}
+-	else if (unlikely(!ether_addr_equal_64bits(eth->h_dest,
++	else if (unlikely(!ether_addr_equal(eth->h_dest,
+ 						   dev->dev_addr)))
+ 		skb->pkt_type = PACKET_OTHERHOST;

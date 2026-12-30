@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/wayne-nethunter-kernel.yml"
       - "docs/BUILD.md"
+      - "patches/**"
       - "scripts/**"
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - ".github/workflows/wayne-nethunter-kernel.yml"
       - "docs/BUILD.md"
+      - "patches/**"
       - "scripts/**"
   workflow_dispatch:
     inputs:
@@ -82,7 +84,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-gcc-15.2.0-ccache-${{ matrix.profile }}-${{ env.SOURCE_REF }}-${{ hashFiles('kernel/arch/arm64/configs/wayne_defconfig', 'scripts/build-kernel.sh') }}
+          key: ${{ runner.os }}-gcc-15.2.0-ccache-${{ matrix.profile }}-${{ env.SOURCE_REF }}-${{ hashFiles('kernel/arch/arm64/configs/wayne_defconfig', 'scripts/build-kernel.sh', 'patches/**') }}
 
       - name: Build kernel
         id: build

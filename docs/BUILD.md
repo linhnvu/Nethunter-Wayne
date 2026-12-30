@@ -17,9 +17,9 @@ The checked-in `wayne_defconfig` explicitly enables `CONFIG_MODULES`, `CONFIG_CF
 
 No `RTL8812AU` symbol or matching driver path was found in the audited kernel tree. It is not fetched or enabled by this workflow. Enabling a config symbol alone does not establish monitor mode, injection, firmware availability, USB controller support, or hardware operation.
 
-GitHub Actions history contains repeated failed builds. A representative log reports undeclared `IEEE80211_BAND_*` identifiers in wireless code after an earlier workflow attempted broad `sed` substitutions. The exact source/API mismatch has not been resolved; this pipeline does not rewrite kernel sources or suppress compiler errors. On failure it preserves the log and recommends reviewing the exact source/header compatibility before a narrowly scoped patch.
+GitHub Actions history contains repeated failed builds. A representative log reports undeclared `IEEE80211_BAND_*` identifiers in wireless code after an earlier workflow attempted broad `sed` substitutions. The exact source/API mismatch remains unverified; this pipeline does not perform global identifier substitutions.
 
-The latest real BASE and NETHUNTER runs also reach compilation but fail on GCC `misleading-indentation` diagnostics in the Qualcomm analog codec and diag forwarding code, and `stringop-overread` diagnostics in Ethernet address handling. The diag warning may reflect a control-flow bug; the Ethernet helper contract/padding must be verified. These diagnostics remain fatal and no source patch or warning suppression has been applied.
+The latest real BASE and NETHUNTER runs exposed GCC `misleading-indentation` diagnostics in the Qualcomm analog codec and diag forwarding code, plus `stringop-overread` in Ethernet address handling. A version-bound patch now adds braces without changing the analog condition, scopes the LPASS update-buffer assignment to `TYPE_DATA`, and uses six-byte Ethernet helpers documented for six-byte addresses. It is applied only to source commit `2e69f2ae550dcfbde1ffb6daa11492762b122191`, after `git apply --check`; other refs or conflicts fail closed. Device-tree and boot-format files are not modified.
 
 ## Build and artifact behavior
 

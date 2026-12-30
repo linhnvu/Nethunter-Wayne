@@ -34,6 +34,9 @@ log_file="$artifact_dir/build.log"
 out_dir="$kernel_dir/$output_name"
 config_file="$out_dir/.config"
 config_tool="$kernel_dir/scripts/config"
+repository_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+patch_file="$repository_root/patches/0001-wayne-gcc15-compat.patch"
+patch_source_sha=2e69f2ae550dcfbde1ffb6daa11492762b122191
 : > "$log_file"
 
 run_logged() {
@@ -53,6 +56,21 @@ source_sha=$(git -C "$kernel_dir" rev-parse HEAD)
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   printf 'source_sha=%s\n' "$source_sha" >> "$GITHUB_OUTPUT"
 fi
+
+if [[ "$source_sha" != "$patch_source_sha" ]]; then
+  printf 'Compatibility patch is verified only for source %s (got %s).\n' \
+    "$patch_source_sha" "$source_sha" | tee -a "$log_file" >&2
+  exit 2
+fi
+
+printf 'Applying compatibility patch patches/0001-wayne-gcc15-compat.patch\n' |
+  tee -a "$log_file"
+if ! git -C "$kernel_dir" apply --check "$patch_file" 2>&1 | tee -a "$log_file"; then
+  printf 'Kernel compatibility patch did not apply cleanly; refusing to build.\n' |
+    tee -a "$log_file" >&2
+  exit 2
+fi
+run_logged git -C "$kernel_dir" apply "$patch_file"
 
 run_logged make -C "$kernel_dir" O="$out_dir" ARCH=arm64 wayne_defconfig
 
