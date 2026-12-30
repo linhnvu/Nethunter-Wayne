@@ -43,3 +43,40 @@ diff --git a/net/ethernet/eth.c b/net/ethernet/eth.c
 +	else if (unlikely(!ether_addr_equal(eth->h_dest,
  						   dev->dev_addr)))
  		skb->pkt_type = PACKET_OTHERHOST;
+diff --git a/sound/soc/codecs/wcd9xxx-mbhc.c b/sound/soc/codecs/wcd9xxx-mbhc.c
+--- a/sound/soc/codecs/wcd9xxx-mbhc.c
++++ b/sound/soc/codecs/wcd9xxx-mbhc.c
+@@ -399,10 +399,10 @@
+ 		if ((!checkpolling || mbhc->polling_active) &&
+ 		    restartpolling)
+ 			wcd9xxx_pause_hs_polling(mbhc);
+ 
+-			snd_soc_update_bits(codec, WCD9XXX_A_MAD_ANA_CTRL,
+-					    0x10, 0x10);
+-			snd_soc_update_bits(codec, WCD9XXX_A_LDO_H_MODE_1,
+-					    0x20, 0x20);
++		snd_soc_update_bits(codec, WCD9XXX_A_MAD_ANA_CTRL,
++				    0x10, 0x10);
++		snd_soc_update_bits(codec, WCD9XXX_A_LDO_H_MODE_1,
++				    0x20, 0x20);
+ 		/* Reprogram thresholds */
+ 		if (d->micb_mv != VDDIO_MICBIAS_MV) {
+diff --git a/drivers/crypto/msm/qcedev.c b/drivers/crypto/msm/qcedev.c
+--- a/drivers/crypto/msm/qcedev.c
++++ b/drivers/crypto/msm/qcedev.c
+@@ -1747,6 +1747,7 @@
+ 		if (copy_to_user((void __user *)arg, &qcedev_areq->sha_op_req,
+-					sizeof(struct qcedev_sha_op_req)))
++					sizeof(struct qcedev_sha_op_req))) {
+ 			err = -EFAULT;
+ 			goto exit_free_qcedev_areq;
++		}
+ 		}
+ 		break;
+diff --git a/net/mac80211/tx.c b/net/mac80211/tx.c
+--- a/net/mac80211/tx.c
++++ b/net/mac80211/tx.c
+@@ -167,2 +167,2 @@
+-		case IEEE80211_BAND_60GHZ:
++		case NL80211_BAND_60GHZ:
+ 			/* TODO, for now fall through */
