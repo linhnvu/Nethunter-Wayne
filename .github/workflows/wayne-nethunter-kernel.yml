@@ -43,8 +43,8 @@ jobs:
     env:
       PROFILE: ${{ matrix.profile }}
       SOURCE_REF: ${{ inputs.source_ref || '2e69f2ae550dcfbde1ffb6daa11492762b122191' }}
-      ARTIFACT_DIR: ${{ runner.temp }}/wayne-artifacts/${{ matrix.profile }}
-      CCACHE_DIR: ${{ runner.temp }}/ccache
+      ARTIFACT_DIR: wayne-artifacts/${{ matrix.profile }}
+      CCACHE_DIR: ccache-cache
       CCACHE_COMPILERCHECK: content
 
     steps:
