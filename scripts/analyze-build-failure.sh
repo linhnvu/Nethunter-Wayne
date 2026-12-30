@@ -20,6 +20,14 @@ summary_file=${2:?usage: analyze-build-failure.sh BUILD_LOG SUMMARY_FILE}
     printf '%s\n' \
       'Observed a legacy GCC warning promoted to an error.' \
       'The build permits only the known `address`, `array-compare`, and `dangling-pointer` warning classes as warnings; inspect any remaining diagnostic before expanding that list.'
+  elif grep -Eq '\[-Werror=misleading-indentation\]' "$log_file"; then
+    printf '%s\n' \
+      'Observed misleading indentation in kernel source, which can indicate different control flow than the indentation suggests.' \
+      'Suggested next step: review the surrounding branch logic and add braces only after confirming the intended behavior. This warning remains fatal.'
+  elif grep -Eq '\[-Werror=stringop-overread\]' "$log_file"; then
+    printf '%s\n' \
+      'Observed a string operation whose declared source region is shorter than the helper read.' \
+      'Suggested next step: verify the helper contract and buffer padding; use a six-byte-safe helper or a reviewed source fix if the read is not guaranteed safe. This warning remains fatal.'
   elif grep -Eq 'warning:.*(treated as errors)|error:.*warning' "$log_file"; then
     printf '%s\n' \
       'Observed a compiler warning promoted to an error.' \

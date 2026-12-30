@@ -19,6 +19,8 @@ No `RTL8812AU` symbol or matching driver path was found in the audited kernel tr
 
 GitHub Actions history contains repeated failed builds. A representative log reports undeclared `IEEE80211_BAND_*` identifiers in wireless code after an earlier workflow attempted broad `sed` substitutions. The exact source/API mismatch has not been resolved; this pipeline does not rewrite kernel sources or suppress compiler errors. On failure it preserves the log and recommends reviewing the exact source/header compatibility before a narrowly scoped patch.
 
+The latest real BASE and NETHUNTER runs also reach compilation but fail on GCC `misleading-indentation` diagnostics in the Qualcomm analog codec and diag forwarding code, and `stringop-overread` diagnostics in Ethernet address handling. The diag warning may reflect a control-flow bug; the Ethernet helper contract/padding must be verified. These diagnostics remain fatal and no source patch or warning suppression has been applied.
+
 ## Build and artifact behavior
 
 The canonical workflow builds `BASE` and `NETHUNTER` separately with `out-base` and `out-nethunter`, using the pinned kernel commit by default. Manual runs may select another source ref; the checked-out SHA is recorded in artifacts.
