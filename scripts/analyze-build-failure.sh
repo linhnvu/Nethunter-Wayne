@@ -16,6 +16,10 @@ summary_file=${2:?usage: analyze-build-failure.sh BUILD_LOG SUMMARY_FILE}
     printf '%s\n' \
       'Observed a missing header, executable, or build dependency.' \
       'Suggested next step: identify the first missing item in the log and add only its verified dependency or source path.'
+  elif grep -Eq '\[-Werror=(address|array-compare)\]' "$log_file"; then
+    printf '%s\n' \
+      'Observed a legacy GCC warning promoted to an error.' \
+      'The build permits only the known `address` and `array-compare` warning classes as warnings; inspect any remaining diagnostic before expanding that list.'
   elif grep -Eq 'warning:.*(treated as errors)|error:.*warning' "$log_file"; then
     printf '%s\n' \
       'Observed a compiler warning promoted to an error.' \

@@ -9,6 +9,7 @@
 - Kernel Makefile reports Linux `4.4.302`; architecture is `arm64`; defconfig is `arch/arm64/configs/wayne_defconfig`.
 - Existing workflows build `Image.gz-dtb` and modules. This output target is retained; no boot image or device-tree format is changed.
 - The historical workflow resolves the ARM64 and ARM32 cross compilers to GCC `15.2.0`. The replacement workflow checks that exact compiler version before building. No successful historical run was found.
+- A new CI run confirmed GCC 15.2.0 promotes legacy `address` and `array-compare` diagnostics in `kernel/cpu.c` and `mm/page_alloc.c` to errors. The build downgrades only those two warning classes; messages remain in the full logs, and all other diagnostics retain their normal severity.
 
 ## Existing configuration and CI findings
 
