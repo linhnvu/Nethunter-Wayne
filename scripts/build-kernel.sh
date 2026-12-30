@@ -48,7 +48,7 @@ source_sha=$(git -C "$kernel_dir" rev-parse HEAD)
   printf 'Defconfig: wayne_defconfig\n'
   printf 'Cross compiler: %s\n' "$(aarch64-linux-gnu-gcc -dumpfullversion)"
   printf 'ARM32 cross compiler: %s\n' "$(arm-linux-gnueabi-gcc -dumpfullversion)"
-  printf 'Non-fatal legacy warnings: address,array-compare (warnings remain visible)\n'
+  printf 'Non-fatal legacy warnings: address,array-compare,dangling-pointer (warnings remain visible)\n'
 } | tee -a "$log_file"
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   printf 'source_sha=%s\n' "$source_sha" >> "$GITHUB_OUTPUT"
@@ -124,7 +124,7 @@ build_args=(
   SUBARCH=arm64
   "CROSS_COMPILE=$cross_compile"
   "CROSS_COMPILE_ARM32=$cross_compile_arm32"
-  "KCFLAGS=-Wno-error=address -Wno-error=array-compare"
+  "KCFLAGS=-Wno-error=address -Wno-error=array-compare -Wno-error=dangling-pointer"
   "LOCALVERSION=$localversion"
   Image.gz-dtb
   modules
