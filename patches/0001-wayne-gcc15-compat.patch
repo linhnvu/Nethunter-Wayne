@@ -525,3 +525,12 @@ diff --git a/drivers/media/platform/msm/camera_v2/msm.c b/drivers/media/platform
  			0, NULL, 0)) < 0))
  		goto entity_fail;
  
+diff --git a/drivers/net/bonding/bond_3ad.c b/drivers/net/bonding/bond_3ad.c
+--- a/drivers/net/bonding/bond_3ad.c
++++ b/drivers/net/bonding/bond_3ad.c
+@@ -99,4 +99,4 @@
+ /* compare MAC addresses */
+ #define MAC_ADDRESS_EQUAL(A, B)	\
+-	ether_addr_equal_64bits((const u8 *)A, (const u8 *)B)
++	ether_addr_equal((const u8 *)A, (const u8 *)B)
+ 
