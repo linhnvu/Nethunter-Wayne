@@ -372,3 +372,48 @@ diff --git a/drivers/media/dvb-core/dmxdev.c b/drivers/media/dvb-core/dmxdev.c
  		}
 
  		events->read_index = events->notified_index;
+
+diff --git a/drivers/media/platform/msm/camera_v2/common/cam_soc_api.c b/drivers/media/platform/msm/camera_v2/common/cam_soc_api.c
+--- a/drivers/media/platform/msm/camera_v2/common/cam_soc_api.c
++++ b/drivers/media/platform/msm/camera_v2/common/cam_soc_api.c
+@@ -713,10 +713,11 @@ int msm_camera_regulator_set_mode(struct msm_cam_regulator *vdd_info,
+ 			} else {
+ 				rc = regulator_set_mode(tmp->vdd,
+ 					REGULATOR_MODE_NORMAL);
+-				if (rc < 0)
++				if (rc < 0) {
+ 					pr_err("regulator disable failed %d\n",
+ 						i);
+ 					goto error;
++				}
+ 			}
+ 		}
+ 		tmp++;
+@@ -743,7 +744,8 @@ void msm_camera_put_regulators(struct platform_device *pdev,
+ 	for (i = cnt - 1; i >= 0; i--) {
+-		if (vdd_info[i] && !IS_ERR_OR_NULL(vdd_info[i]->vdd))
++		if (vdd_info[i] && !IS_ERR_OR_NULL(vdd_info[i]->vdd)) {
+ 			devm_regulator_put(vdd_info[i]->vdd);
+-			CDBG("vdd ptr[%d] :%pK\n", i, vdd_info[i]->vdd);
++			CDBG("vdd ptr[%d] :%pK\n", i, vdd_info[i]->vdd);
++		}
+ 	}
+ 
+ 	devm_kfree(&pdev->dev, *vdd_info);
+
+diff --git a/drivers/misc/qcom/qdsp6v2/audio_amrwbplus.c b/drivers/misc/qcom/qdsp6v2/audio_amrwbplus.c
+--- a/drivers/misc/qcom/qdsp6v2/audio_amrwbplus.c
++++ b/drivers/misc/qcom/qdsp6v2/audio_amrwbplus.c
+@@ -104,9 +104,10 @@ static long audio_ioctl_shared(struct file *file,
+ 		pr_debug("%s:AUDIO_START sessionid[%d]enable[%d]\n", __func__,
+ 			audio->ac->session,
+ 			audio->enabled);
+-		if (audio->stopped == 1)
++		if (audio->stopped == 1) {
+ 			audio->stopped = 0;
+-			break;
++		}
++		break;
+ 		}
+ 	default:
+ 		pr_err("%s: Unknown ioctl cmd = %d", __func__, cmd);
