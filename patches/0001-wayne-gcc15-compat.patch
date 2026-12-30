@@ -417,3 +417,75 @@ diff --git a/drivers/misc/qcom/qdsp6v2/audio_amrwbplus.c b/drivers/misc/qcom/qds
  		}
  	default:
  		pr_err("%s: Unknown ioctl cmd = %d", __func__, cmd);
+
+diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
+--- a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
++++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
+@@ -239,8 +239,8 @@ static int32_t msm_vfe40_init_qos_parms(struct vfe_device *vfe_dev,
+ 					for (i = 0; i < ds_entries; i++)
+ 						msm_camera_io_w(ds_settings[i],
+ 							vfebase + ds_regs[i]);
+-						kfree(ds_regs);
+-						kfree(ds_settings);
++					kfree(ds_regs);
++					kfree(ds_settings);
+ 				}
+ 			} else {
+ 				kfree(ds_regs);
+
+diff --git a/drivers/misc/qcom/qdsp6v2/amrwb_in.c b/drivers/misc/qcom/qdsp6v2/amrwb_in.c
+--- a/drivers/misc/qcom/qdsp6v2/amrwb_in.c
++++ b/drivers/misc/qcom/qdsp6v2/amrwb_in.c
+@@ -157,10 +157,11 @@ static long amrwb_in_ioctl(struct file *file,
+ 	}
+ 	case AUDIO_GET_AMRWB_ENC_CONFIG: {
+ 		if (copy_to_user((void *)arg, audio->enc_cfg,
+-				sizeof(struct msm_audio_amrwb_enc_config)))
++				sizeof(struct msm_audio_amrwb_enc_config))) {
+ 			pr_err("%s: copy_to_user for AUDIO_GET_AMRWB_ENC_CONFIG failed\n",
+ 				__func__);
+ 			rc = -EFAULT;
++		}
+ 		break;
+ 	}
+ 	case AUDIO_SET_AMRWB_ENC_CONFIG: {
+
+diff --git a/drivers/media/platform/msm/vidc/msm_vidc_common.h b/drivers/media/platform/msm/vidc/msm_vidc_common.h
+--- a/drivers/media/platform/msm/vidc/msm_vidc_common.h
++++ b/drivers/media/platform/msm/vidc/msm_vidc_common.h
+@@ -67,7 +67,7 @@ enum hal_extradata_id msm_comm_get_hal_extradata_index(
+ enum hal_buffer_layout_type msm_comm_get_hal_buffer_layout(
+ 	enum v4l2_mpeg_vidc_video_mvc_layout index);
+ struct hal_buffer_requirements *get_buff_req_buffer(
+-			struct msm_vidc_inst *inst, u32 buffer_type);
++			struct msm_vidc_inst *inst, enum hal_buffer buffer_type);
+ #define IS_PRIV_CTRL(idx) (\
+ 		(V4L2_CTRL_ID2CLASS(idx) == V4L2_CTRL_CLASS_MPEG) && \
+ 		V4L2_CTRL_DRIVER_PRIV(idx))
+
+diff --git a/drivers/media/platform/msm/vidc/msm_vidc_common.c b/drivers/media/platform/msm/vidc/msm_vidc_common.c
+--- a/drivers/media/platform/msm/vidc/msm_vidc_common.c
++++ b/drivers/media/platform/msm/vidc/msm_vidc_common.c
+@@ -3859,17 +3859,19 @@ int msm_comm_qbuf(struct msm_vidc_inst *inst, struct vb2_buffer *vb)
+ 	 * Don't queue if:
+ 	 * 1) Hardware isn't ready (that's simple)
+ 	 */
+-	defer = defer ?: inst->state != MSM_VIDC_START_DONE;
++	defer = defer ? defer : inst->state != MSM_VIDC_START_DONE;
+ 
+ 	/*
+ 	 * 2) The client explicitly tells us not to because it wants this
+ 	 * buffer to be batched with future frames.  The batch size (on both
+ 	 * capabilities) is completely determined by the client.
+ 	 */
+-	defer = defer ?: vbuf && vbuf->flags & V4L2_MSM_BUF_FLAG_DEFER;
++	defer = defer ? defer : (vbuf &&
++		(vbuf->flags & V4L2_MSM_BUF_FLAG_DEFER));
+ 
+ 	/* 3) If we're in batch mode, we must have full batches of both types */
+-	defer = defer ?: batch_mode && (!output_count || !capture_count);
++	defer = defer ? defer :
++		(batch_mode && (!output_count || !capture_count));
+ 
+ 	if (defer) {
+ 		dprintk(VIDC_DBG, "Deferring queue of %pK\n", vb);
