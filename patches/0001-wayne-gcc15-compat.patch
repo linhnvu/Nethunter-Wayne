@@ -489,3 +489,39 @@ diff --git a/drivers/media/platform/msm/vidc/msm_vidc_common.c b/drivers/media/p
  
  	if (defer) {
  		dprintk(VIDC_DBG, "Deferring queue of %pK\n", vb);
+
+diff --git a/drivers/net/bonding/bond_main.c b/drivers/net/bonding/bond_main.c
+--- a/drivers/net/bonding/bond_main.c
++++ b/drivers/net/bonding/bond_main.c
+@@ -1771,7 +1771,7 @@ err_free:
+ err_undo_flags:
+ 	/* Enslave of first slave has failed and we need to fix master's mac */
+ 	if (!bond_has_slaves(bond)) {
+-		if (ether_addr_equal_64bits(bond_dev->dev_addr,
++		if (ether_addr_equal(bond_dev->dev_addr,
+ 					    slave_dev->dev_addr))
+ 			eth_hw_addr_random(bond_dev);
+ 		if (bond_dev->type != ARPHRD_ETHER) {
+@@ -1852,7 +1852,7 @@ static int __bond_release_one(struct net_device *bond_dev,
+ 
+ 	if (!all && (!bond->params.fail_over_mac ||
+ 		     BOND_MODE(bond) != BOND_MODE_ACTIVEBACKUP)) {
+-		if (ether_addr_equal_64bits(bond_dev->dev_addr, slave->perm_hwaddr) &&
++		if (ether_addr_equal(bond_dev->dev_addr, slave->perm_hwaddr) &&
+ 		    bond_has_slaves(bond))
+ 			netdev_warn(bond_dev, "the permanent HWaddr of %s - %pM - is still in use by %s - set the HWaddr of %s to a different address to avoid conflicts\n",
+ 				    slave_dev->name, slave->perm_hwaddr,
+ 				    bond_dev->name, slave_dev->name);
+
+diff --git a/drivers/media/platform/msm/camera_v2/msm.c b/drivers/media/platform/msm/camera_v2/msm.c
+--- a/drivers/media/platform/msm/camera_v2/msm.c
++++ b/drivers/media/platform/msm/camera_v2/msm.c
+@@ -1352,7 +1352,7 @@ static int msm_probe(struct platform_device *pdev)
+ 	if (WARN_ON(rc < 0))
+ 		goto media_fail;
+ 
+-	if (WARN_ON((rc == media_entity_init(&pvdev->vdev->entity,
++	if (WARN_ON((rc = media_entity_init(&pvdev->vdev->entity,
+ 			0, NULL, 0)) < 0))
+ 		goto entity_fail;
+ 
