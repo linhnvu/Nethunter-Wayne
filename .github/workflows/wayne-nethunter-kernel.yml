@@ -62,24 +62,7 @@ jobs:
           EOF
 
           # Mở khóa thêm kênh tần số 2.4GHz (kênh 1-14) trong regdb nội bộ
-          sed -i 's/REG_RULE(2402-10, 2472+10, 40, 6, 20, 0)/REG_RULE(2402-10, 2484+10, 40, 6, 30, 0)/g' net/wireless/reg.c || true
-
-      - name: Nhúng driver RTL8188EUS (TL-WN722N v2/v3/v4)
-        if: ${{ github.event.inputs.include_rtl8188eus == 'true' }}
-        working-directory: kernel
-        run: |
-          git clone --depth=1 -b v5.3.9 https://github.com drivers/net/wireless/realtek/rtl8188eus
-          sed -i 's/^CONFIG_PLATFORM_I386_PC = y/CONFIG_PLATFORM_I386_PC = n/' drivers/net/wireless/realtek/rtl8188eus/Makefile
-          sed -i 's/^CONFIG_PLATFORM_ARM_GENERIC = n/CONFIG_PLATFORM_ARM_GENERIC = y/' drivers/net/wireless/realtek/rtl8188eus/Makefile
-          # Tắt Werror để tránh Clang báo lỗi cú pháp cũ trên kernel 4.4
-          sed -i 's/-Werror//g' drivers/net/wireless/realtek/rtl8188eus/Makefile
-          echo 'obj-$(CONFIG_RTL8188EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
-          cat << 'EOF' >> drivers/net/wireless/realtek/Kconfig
-          config RTL8188EU
-          	tristate "Realtek RTL8188EU/EUS USB WiFi (TL-WN722N v2/v3)"
-          	depends on USB && CFG80211
-          	default y
-          EOF
+          sed -i 's/REG_RULE(2402-10, 2472+10, 40, 6, 20, 0)/REG_RULE(2402-10, 2484+10, 40, 6, 30, 0)/g' net/wireless/reg.c || true      
 
       - name: Cấu hình Defconfig (Module, TL-WN722N, Namespace/Cgroups, Pin/Mượt)
         working-directory: kernel
