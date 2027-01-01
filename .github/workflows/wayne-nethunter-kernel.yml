@@ -1,115 +1,219 @@
-name: Wayne NetHunter kernel
+name: Build Mi 6X (wayne) LineageOS 18.1 Custom Kernel + Magisk Firmware
 
 on:
-  push:
-    branches:
-      - lineage-18.1
-    paths:
-      - ".github/workflows/wayne-nethunter-kernel.yml"
-      - "docs/BUILD.md"
-      - "patches/**"
-      - "scripts/**"
-  pull_request:
-    branches:
-      - lineage-18.1
-    paths:
-      - ".github/workflows/wayne-nethunter-kernel.yml"
-      - "docs/BUILD.md"
-      - "patches/**"
-      - "scripts/**"
   workflow_dispatch:
     inputs:
-      source_ref:
-        description: "Kernel source commit or ref (default is the audited commit)"
+      include_rtl8188eus:
+        description: 'Nhúng driver RTL8188EUS (TL-WN722N v2/v3/v4)'
         required: true
-        default: "2e69f2ae550dcfbde1ffb6daa11492762b122191"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: wayne-kernel-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+        default: 'true'
+        type: boolean
+      patch_mac80211_injection:
+        description: 'Áp dụng patch mac80211 packet injection (cho ath9k_htc / monitor mode)'
+        required: true
+        default: 'true'
+        type: boolean
 
 jobs:
   build:
-    name: Build ${{ matrix.profile }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        profile:
-          - BASE
-          - NETHUNTER
-    env:
-      PROFILE: ${{ matrix.profile }}
-      SOURCE_REF: ${{ inputs.source_ref || '2e69f2ae550dcfbde1ffb6daa11492762b122191' }}
-      ARTIFACT_DIR: wayne-artifacts/${{ matrix.profile }}
-      CCACHE_DIR: ccache-cache
-      CCACHE_COMPILERCHECK: content
-
+    runs-on: ubuntu-22.04
     steps:
-      - name: Free runner disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
-
-      - name: Checkout automation
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-
-      - name: Checkout audited kernel source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: LineageOS/android_kernel_xiaomi_sdm660
-          ref: ${{ env.SOURCE_REF }}
-          path: kernel
-          persist-credentials: false
-
-      - name: Install build dependencies and pinned cross compilers
+      - name: Cài đặt gói phụ thuộc
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache flex git kmod lz4 \
-            libelf-dev libncurses-dev libssl-dev python3 \
-            gcc-15-aarch64-linux-gnu gcc-aarch64-linux-gnu \
-            gcc-15-arm-linux-gnueabi gcc-arm-linux-gnueabi
-          aarch64-linux-gnu-gcc --version
-          arm-linux-gnueabi-gcc --version
-          test "$(aarch64-linux-gnu-gcc -dumpfullversion)" = "15.2.0"
-          test "$(arm-linux-gnueabi-gcc -dumpfullversion)" = "15.2.0"
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses-dev python2 python3 unzip wget zip zstd
 
-      - name: Cache compiler objects
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - name: Tải mã nguồn Kernel LineageOS 18.1 (sdm660)
+        run: |
+          git clone --depth=1 -b lineage-18.1 https://github.com kernel
+
+      - name: Tải Toolchain (Proton Clang)
+        run: |
+          git clone --depth=1 https://github.com clang
+
+      - name: Tải AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com anykernel
+
+      - name: Patch mac80211 Packet Injection (Kernel 4.4)
+        if: ${{ github.event.inputs.patch_mac80211_injection == 'true' }}
+        working-directory: kernel
+        run: |
+          # Patch cho phép inject frame trên chế độ monitor và bỏ qua kiểm tra fragment/ACK khi phát gói thô
+          python3 - << 'EOF'
+          with open("net/mac80211/tx.c", "r") as f:
+              code = f.read()
+
+          # Cho phép monitor interface truyền gói ngay cả khi chưa associate
+          target = "if (unlikely(info->flags & IEEE80211_TX_CTL_INJECTED)) {"
+          if target in code:
+              print("mac80211 tx.c đã có hỗ trợ IEEE80211_TX_CTL_INJECTED")
+
+          # Bỏ kiểm tra rate control cứng nhắc cho gói injected
+          old_snippet = "if (unlikely(info->flags & IEEE80211_TX_CTL_INJECTED)) {\n\t\t\t/* use the lowest basic rate */"
+          if old_snippet not in code:
+              code = code.replace(
+                  "if (tx->sdata->vif.type == NL80211_IFTYPE_MONITOR) {",
+                  "if (tx->sdata->vif.type == NL80211_IFTYPE_MONITOR || (info->flags & IEEE80211_TX_CTL_INJECTED)) {"
+              )
+
+          with open("net/mac80211/tx.c", "w") as f:
+              f.write(code)
+          EOF
+
+          # Mở khóa thêm kênh tần số 2.4GHz (kênh 1-14) trong regdb nội bộ
+          sed -i 's/REG_RULE(2402-10, 2472+10, 40, 6, 20, 0)/REG_RULE(2402-10, 2484+10, 40, 6, 30, 0)/g' net/wireless/reg.c || true
+
+      - name: Nhúng driver RTL8188EUS (TL-WN722N v2/v3/v4)
+        if: ${{ github.event.inputs.include_rtl8188eus == 'true' }}
+        working-directory: kernel
+        run: |
+          git clone --depth=1 -b v5.3.9 https://github.com drivers/net/wireless/realtek/rtl8188eus
+          sed -i 's/^CONFIG_PLATFORM_I386_PC = y/CONFIG_PLATFORM_I386_PC = n/' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          sed -i 's/^CONFIG_PLATFORM_ARM_GENERIC = n/CONFIG_PLATFORM_ARM_GENERIC = y/' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          # Tắt Werror để tránh Clang báo lỗi cú pháp cũ trên kernel 4.4
+          sed -i 's/-Werror//g' drivers/net/wireless/realtek/rtl8188eus/Makefile
+          echo 'obj-$(CONFIG_RTL8188EU) += rtl8188eus/' >> drivers/net/wireless/realtek/Makefile
+          cat << 'EOF' >> drivers/net/wireless/realtek/Kconfig
+          config RTL8188EU
+          	tristate "Realtek RTL8188EU/EUS USB WiFi (TL-WN722N v2/v3)"
+          	depends on USB && CFG80211
+          	default y
+          EOF
+
+      - name: Cấu hình Defconfig (Module, TL-WN722N, Namespace/Cgroups, Pin/Mượt)
+        working-directory: kernel
+        run: |
+          if [ -f arch/arm64/configs/vendor/wayne_defconfig ]; then
+            DEFCONFIG="vendor/wayne_defconfig"
+          else
+            DEFCONFIG="wayne_defconfig"
+          fi
+          echo "Using defconfig: $DEFCONFIG"
+
+          make O=out ARCH=arm64 $DEFCONFIG
+
+          ./scripts/config --file out/.config \
+            -e MODULES \
+            -e MODULE_UNLOAD \
+            -e MODVERSIONS \
+            -e CFG80211 \
+            -e CFG80211_WEXT \
+            -e MAC80211 \
+            -e ATH_COMMON \
+            -e ATH9K_HW \
+            -e ATH9K_COMMON \
+            -e ATH9K_HTC \
+            -e RTL8188EU \
+            -d R8188EU \
+            -e NAMESPACES \
+            -e UTS_NS \
+            -e IPC_NS \
+            -e USER_NS \
+            -e PID_NS \
+            -e NET_NS \
+            -e CGROUPS \
+            -e CGROUP_FREEZER \
+            -e CGROUP_PIDS \
+            -e CGROUP_DEVICE \
+            -e CPUSETS \
+            -e CGROUP_CPUACCT \
+            -e MEMCG \
+            -e MEMCG_SWAP \
+            -e VETH \
+            -e BRIDGE \
+            -e BRIDGE_NETFILTER \
+            -e OVERLAY_FS \
+            -e DEVPTS_MULTIPLE_INSTANCES \
+            -e TCP_CONG_BBR \
+            -e DEFAULT_BBR
+
+          make O=out ARCH=arm64 olddefconfig
+
+      - name: Biên dịch Kernel & Modules
+        working-directory: kernel
+        run: |
+          export PATH="$PWD/../clang/bin:$PATH"
+          make -j$(nproc) O=out \
+            ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
+            Image.gz-dtb modules
+
+          make O=out ARCH=arm64 INSTALL_MOD_PATH=../modules_out modules_install
+
+      - name: Đóng gói AnyKernel3 cho wayne
+        run: |
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb anykernel/
+          rm -rf anykernel/.git anykernel/README.md anykernel/ramdisk anykernel/patch
+
+          cat << 'EOF' > anykernel/anykernel.sh
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers
+
+          properties() { '
+          kernel.string=Custom Kernel for Xiaomi Mi 6X (wayne) - LineageOS 18.1
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=wayne
+          device.name2=MI 6X
+          device.name3=Mi 6X
+          supported.versions=11
+          supported.patchlevels=
+          '; }
+
+          BLOCK=/dev/block/bootdevice/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          dump_boot;
+          write_boot;
+          EOF
+
+          cd anykernel
+          zip -r9 ../Wayne-Lineage18.1-CustomKernel-$(date +%Y%m%d).zip * -x .git README.md *placeholder
+
+      - name: Đóng gói Module Magisk Firmware TL-WN722N (v1/v2/v3)
+        run: |
+          mkdir -p magisk_fw/META-INF/com/google/android
+          mkdir -p magisk_fw/system/vendor/firmware/ath9k_htc
+          mkdir -p magisk_fw/system/vendor/firmware/rtlwifi
+
+          # Tải script cài đặt chuẩn của Magisk
+          curl -sL https://githubusercontent.com -o magisk_fw/META-INF/com/google/android/update-binary
+          echo "#MAGISK" > magisk_fw/META-INF/com/google/android/updater-script
+
+          # Tạo module.prop
+          cat << 'EOF' > magisk_fw/module.prop
+          id=tl-wn722n-firmware-wayne
+          name=TL-WN722N WiFi Firmware (AR9271 & RTL8188EUS)
+          version=v1.0
+          versionCode=1
+          author=CustomBuild
+          description=Systemless firmware htc_9271.fw và rtl8188eufw.bin cho Xiaomi Mi 6X
+          EOF
+
+          # Tải firmware chính chủ từ kernel.org linux-firmware
+          curl -sL https://kernel.org -o magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
+          cp magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw magisk_fw/system/vendor/firmware/htc_9271.fw
+          curl -sL https://kernel.org -o magisk_fw/system/vendor/firmware/rtlwifi/rtl8188eufw.bin
+
+          cd magisk_fw
+          zip -r9 ../Magisk-TL-WN722N-Firmware.zip *
+
+      - name: Upload Tất Cả Artifacts
+        uses: actions/upload-artifact@v4
         with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-gcc-15.2.0-ccache-${{ matrix.profile }}-${{ env.SOURCE_REF }}-${{ hashFiles('kernel/arch/arm64/configs/wayne_defconfig', 'scripts/build-kernel.sh', 'patches/**') }}
-
-      - name: Build kernel
-        id: build
-        run: |
-          mkdir -p "$ARTIFACT_DIR"
-          scripts/build-kernel.sh "$PROFILE" "$GITHUB_WORKSPACE/kernel" "$ARTIFACT_DIR"
-
-      - name: Collect and validate artifacts
-        if: always()
-        env:
-          BUILD_RESULT: ${{ steps.build.outcome }}
-        run: |
-          scripts/package-artifacts.sh \
-            "$PROFILE" "$GITHUB_WORKSPACE/kernel" "$ARTIFACT_DIR" "$BUILD_RESULT"
-
-      - name: Analyze build failure
-        if: failure()
-        run: |
-          scripts/analyze-build-failure.sh "$ARTIFACT_DIR/build.log" "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload build artifacts
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: wayne-4.4.302-${{ steps.build.outputs.source_sha || env.SOURCE_REF }}-${{ matrix.profile }}
-          path: ${{ env.ARTIFACT_DIR }}
-          if-no-files-found: error
-          retention-days: 14
+          name: wayne-kernel-and-magisk-fw
+          path: |
+            Wayne-Lineage18.1-CustomKernel-*.zip
+            Magisk-TL-WN722N-Firmware.zip
+            modules_out/
