@@ -25,7 +25,7 @@ jobs:
 
       - name: Tải mã nguồn Kernel LineageOS 18.1 (sdm660)
         run: |
-          git clone --depth=1 -b lineage-18.1 https://github.com kernel
+          git clone --depth=1 -b lineage-18.1 https://github.com/LineageOS/android_kernel_xiaomi_sdm660.git kernel
 
       - name: Tải Toolchain (Proton Clang)
         run: |
