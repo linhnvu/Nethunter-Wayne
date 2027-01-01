@@ -29,11 +29,11 @@ jobs:
 
       - name: Tải Toolchain (Proton Clang)
         run: |
-          git clone --depth=1 https://github.com clang
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang.git clang
 
       - name: Tải AnyKernel3
         run: |
-          git clone --depth=1 https://github.com anykernel
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
 
       - name: Patch mac80211 Packet Injection (Kernel 4.4)
         if: ${{ github.event.inputs.patch_mac80211_injection == 'true' }}
