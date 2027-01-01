@@ -64,7 +64,7 @@ jobs:
           # Mở khóa thêm kênh tần số 2.4GHz (kênh 1-14) trong regdb nội bộ
           sed -i 's/REG_RULE(2402-10, 2472+10, 40, 6, 20, 0)/REG_RULE(2402-10, 2484+10, 40, 6, 30, 0)/g' net/wireless/reg.c || true      
 
-         - name: Fix macro IEEE80211_BAND cho mac80211 và ath9k
+      - name: Fix macro IEEE80211_BAND cho mac80211 và ath9k
         working-directory: kernel
         run: |
           cat << 'EOF' >> include/net/cfg80211.h
@@ -78,7 +78,7 @@ jobs:
           #endif
           EOF
 
-        - name: Cấu hình Defconfig (Module, TL-WN722N, Namespace/Cgroups, Pin/Mượt)
+      - name: Cấu hình Defconfig (Module, TL-WN722N, Namespace/Cgroups, Pin/Mượt)
         working-directory: kernel
         run: |
           if [ -f arch/arm64/configs/vendor/wayne_defconfig ]; then
