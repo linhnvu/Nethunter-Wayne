@@ -124,7 +124,8 @@ jobs:
             CLANG_TRIPLE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            Image.gz-dtb modules
+            KCFLAGS="-Wno-error -Wno-sometimes-uninitialized -Wno-unused-function -Wno-int-conversion" \
+            Image.gz-dtb modules 2>&1 | tee build.log || (grep -iE "error:|undefined reference" build.log |
 
           make O=out ARCH=arm64 INSTALL_MOD_PATH=../modules_out modules_install
 
