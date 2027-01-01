@@ -117,17 +117,28 @@ jobs:
         working-directory: kernel
         run: |
           export PATH="$PWD/../clang/bin:$PATH"
+          set -o pipefail
           make -j$(nproc) O=out \
             ARCH=arm64 \
             CC=clang \
+            LLVM_IAS=0 \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CLANG_TRIPLE_ARM32=arm-linux-gnueabi- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            KCFLAGS="-Wno-error -Wno-sometimes-uninitialized -Wno-unused-function -Wno-int-conversion" \
-            Image.gz-dtb modules 2>&1 | tee build.log || { grep -iE "error:|undefined reference" build.log | tail -n 30; exit 1; }
-          
-          make O=out ARCH=arm64 INSTALL_MOD_PATH=../modules_out modules_install
+            KCFLAGS="-Wno-error" \
+            Image.gz-dtb modules 2>&1 | tee build.log || {
+              echo "=== CHI TIẾT LỖI ==="
+              grep -iE "error|fatal|undefined" build.log | tail -n 40
+              exit 1
+            }
+
+          make O=out \
+            ARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            INSTALL_MOD_PATH=../modules_out \
+            modules_install
 
       - name: Đóng gói AnyKernel3 cho wayne
         run: |
