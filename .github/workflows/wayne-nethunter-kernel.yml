@@ -143,7 +143,7 @@ jobs:
             KCFLAGS="-Wno-error" \
             Image.gz-dtb modules 2>&1 | tee build.log || {
               echo "=== CHI TIẾT LỖI ==="
-              grep -iE "error|fatal|undefined" build.log | tail -n 40
+              grep -iE "error|fatal|undefined|multiple definition" build.log | tail -n 40
               exit 1
             }
 
