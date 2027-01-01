@@ -125,8 +125,8 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             KCFLAGS="-Wno-error -Wno-sometimes-uninitialized -Wno-unused-function -Wno-int-conversion" \
-            Image.gz-dtb modules 2>&1 | tee build.log || (grep -iE "error:|undefined reference" build.log |
-
+            Image.gz-dtb modules 2>&1 | tee build.log || { grep -iE "error:|undefined reference" build.log | tail -n 30; exit 1; }
+          
           make O=out ARCH=arm64 INSTALL_MOD_PATH=../modules_out modules_install
 
       - name: Đóng gói AnyKernel3 cho wayne
