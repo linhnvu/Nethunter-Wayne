@@ -100,7 +100,7 @@ jobs:
             -e ATH_COMMON \
             -e ATH9K_HW \
             -e ATH9K_COMMON \
-            -e ATH9K_HTC \
+            -m ATH9K_HTC \
             -e RTL8188EU \
             -d R8188EU \
             -e NAMESPACES \
@@ -191,33 +191,47 @@ jobs:
           cd anykernel
           zip -r9 ../Wayne-Lineage18.1-CustomKernel-$(date +%Y%m%d).zip * -x .git README.md *placeholder
 
-      - name: Đóng gói Module Magisk Firmware TL-WN722N (v1/v2/v3)
+            - name: Đóng gói Module Magisk (Driver ath9k_htc.ko + Firmware TL-WN722N v1)
         run: |
           mkdir -p magisk_fw/META-INF/com/google/android
           mkdir -p magisk_fw/system/vendor/firmware/ath9k_htc
-          mkdir -p magisk_fw/system/vendor/firmware/rtlwifi
+          mkdir -p magisk_fw/modules
 
-          # Tải script cài đặt chuẩn của Magisk
           curl -sL https://githubusercontent.com -o magisk_fw/META-INF/com/google/android/update-binary
           echo "#MAGISK" > magisk_fw/META-INF/com/google/android/updater-script
 
-          # Tạo module.prop
           cat << 'EOF' > magisk_fw/module.prop
-          id=tl-wn722n-firmware-wayne
-          name=TL-WN722N WiFi Firmware (AR9271 & RTL8188EUS)
+          id=tl-wn722n-v1-wayne
+          name=TL-WN722N v1 Driver & Firmware (AR9271)
           version=v1.0
           versionCode=1
           author=CustomBuild
-          description=Systemless firmware htc_9271.fw và rtl8188eufw.bin cho Xiaomi Mi 6X
+          description=Tự động nạp ath9k_htc.ko và firmware htc_9271.fw cho Xiaomi Mi 6X
           EOF
 
-          # Tải firmware chính chủ từ kernel.org linux-firmware
+          # Copy toàn bộ các file .ko (ath9k_htc.ko và các module phụ thuộc nếu có) vào gói Magisk
+          find modules_out -name "*.ko" -exec cp {} magisk_fw/modules/ \;
+
+          # Tạo script tự động nạp module khi Android khởi động xong
+          cat << 'EOF' > magisk_fw/service.sh
+          #!/system/bin/sh
+          MODDIR=${0%/*}
+          until [ "$(getprop sys.boot_completed)" = "1" ]; do
+            sleep 2
+          done
+          for ko in "$MODDIR"/modules/*.ko; do
+            [ -f "$ko" ] && insmod "$ko"
+          done
+          EOF
+          chmod 755 magisk_fw/service.sh
+
+          # Tải firmware chính chủ AR9271 từ kernel.org
           curl -sL https://kernel.org -o magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
           cp magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw magisk_fw/system/vendor/firmware/htc_9271.fw
-          curl -sL https://kernel.org -o magisk_fw/system/vendor/firmware/rtlwifi/rtl8188eufw.bin
 
           cd magisk_fw
-          zip -r9 ../Magisk-TL-WN722N-Firmware.zip *
+          zip -r9 ../Magisk-TL-WN722N-v1-Driver-Firmware.zip *
+
 
       - name: Upload Tất Cả Artifacts
         uses: actions/upload-artifact@v4
