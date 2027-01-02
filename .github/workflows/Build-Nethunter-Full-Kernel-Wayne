@@ -1,0 +1,410 @@
+name: Build NetHunter Full Kernel (wayne - LOS 18.1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "URL repo kernel wayne/sdm660"
+        required: true
+        default: "https://github.com/LineageOS/android_kernel_xiaomi_sdm660.git"
+      kernel_branch:
+        description: "Branch hoặc tag kernel khớp ROM"
+        required: true
+        default: "lineage-18.1"
+      defconfig:
+        description: "Tên file defconfig trong arch/arm64/configs/"
+        required: true
+        default: "wayne_defconfig"
+      localversion:
+        description: "Hậu tố phiên bản kernel (để trống nếu muốn giữ mặc định)"
+        required: false
+        default: "-NetHunter-wayne"
+      rtl8812au_ref:
+        description: "Branch/tag repo aircrack-ng/rtl8812au"
+        required: true
+        default: "v5.6.4.2"
+      release_tag:
+        description: "Tag Release (để trống sẽ tự đặt theo run_number)"
+        required: false
+        default: ""
+      prerelease:
+        description: "Đánh dấu bản Pre-release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      ARCH: arm64
+      SUBARCH: arm64
+      CROSS_COMPILE: aarch64-linux-gnu-
+      CROSS_COMPILE_ARM32: arm-linux-gnueabihf-
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify AnyKernel3 & free disk space
+        run: |
+          set -euo pipefail
+          if [ ! -f "AnyKernel3/anykernel.sh" ]; then
+            echo "::error::Không tìm thấy AnyKernel3/anykernel.sh trong repo. Hãy thêm cây thư mục AnyKernel3 đã cấu hình cho wayne trước khi chạy."
+            exit 1
+          fi
+          # Giải phóng dung lượng runner cho source kernel & ccache
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          df -h
+
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "RELEASE_TAG=$INPUT_TAG" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=nh-wayne-los181-${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabihf \
+            git kmod libelf-dev libncurses-dev libssl-dev \
+            lz4 python-is-python3 rsync unzip xz-utils zip zlib1g-dev
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-wayne-los181-${{ github.run_id }}
+          restore-keys: |
+            ccache-wayne-los181-
+
+      - name: Configure ccache
+        run: |
+          mkdir -p ~/.cache/ccache
+          ccache -M 4G
+          ccache -z
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+
+      - name: Clone kernel source & apply NetHunter patches
+        env:
+          KERNEL_REPO: ${{ inputs.kernel_repo }}
+          KERNEL_BRANCH: ${{ inputs.kernel_branch }}
+          DEFCONFIG: ${{ inputs.defconfig }}
+        run: |
+          set -euo pipefail
+          git clone --depth=1 -b "$KERNEL_BRANCH" "$KERNEL_REPO" kernel
+          echo "KERNEL_SHA=$(git -C kernel rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+          if [ ! -f "kernel/arch/arm64/configs/$DEFCONFIG" ]; then
+            echo "::error::Không tìm thấy defconfig '$DEFCONFIG'. Các config có sẵn liên quan:"
+            find kernel/arch/arm64/configs -type f \( -iname "*wayne*" -o -iname "*sdm660*" \) | sort || true
+            exit 1
+          fi
+
+          if [ -d patches ]; then
+            shopt -s nullglob
+            for p in patches/*.patch; do
+              echo "Applying patch: $p"
+              git -C kernel apply --whitespace=nowarn "$p"
+            done
+          fi
+
+      - name: Generate & configure NetHunter Full defconfig
+        env:
+          DEFCONFIG: ${{ inputs.defconfig }}
+          LOCALVERSION_STR: ${{ inputs.localversion }}
+        run: |
+          set -euo pipefail
+          make -C kernel O=out ARCH=arm64 "$DEFCONFIG"
+
+          CFG="kernel/out/.config"
+          SC="kernel/scripts/config"
+
+          # Version & module loading
+          "$SC" --file "$CFG" --disable LOCALVERSION_AUTO
+          if [ -n "$LOCALVERSION_STR" ]; then
+            "$SC" --file "$CFG" --set-str LOCALVERSION "$LOCALVERSION_STR"
+          fi
+          "$SC" --file "$CFG" --enable MODULES
+          "$SC" --file "$CFG" --enable MODULE_UNLOAD
+          "$SC" --file "$CFG" --enable MODVERSIONS
+          "$SC" --file "$CFG" --disable MODULE_SIG_FORCE
+          "$SC" --file "$CFG" --disable CC_WERROR
+          "$SC" --file "$CFG" --disable WERROR
+
+          # cfg80211 / mac80211 (Monitor Mode & Injection framework)
+          "$SC" --file "$CFG" --enable WIRELESS
+          "$SC" --file "$CFG" --enable RFKILL
+          "$SC" --file "$CFG" --enable RFKILL_INPUT
+          "$SC" --file "$CFG" --enable CFG80211
+          "$SC" --file "$CFG" --enable CFG80211_WEXT
+          "$SC" --file "$CFG" --enable NL80211_TESTMODE
+          "$SC" --file "$CFG" --enable MAC80211
+          "$SC" --file "$CFG" --enable MAC80211_MESH
+          "$SC" --file "$CFG" --enable MAC80211_LEDS
+          "$SC" --file "$CFG" --enable MAC80211_RC_MINSTREL
+          "$SC" --file "$CFG" --enable MAC80211_RC_MINSTREL_HT
+          "$SC" --file "$CFG" --enable PACKET
+          "$SC" --file "$CFG" --enable PACKET_MMAP
+
+          # Driver Wi-Fi USB rời phổ biến trong nhân (=m để gọn Image)
+          "$SC" --file "$CFG" --enable USB_NET_DRIVERS
+          "$SC" --file "$CFG" --enable WLAN
+          "$SC" --file "$CFG" --module ATH9K_HTC
+          "$SC" --file "$CFG" --module RTL8187
+          "$SC" --file "$CFG" --module RTL8XXXU
+          "$SC" --file "$CFG" --module RT2X00
+          "$SC" --file "$CFG" --module RT2800USB
+          "$SC" --file "$CFG" --enable RT2800USB_RT33XX
+          "$SC" --file "$CFG" --enable RT2800USB_RT35XX
+          "$SC" --file "$CFG" --enable RT2800USB_RT53XX
+          "$SC" --file "$CFG" --enable RT2800USB_RT55XX
+          "$SC" --file "$CFG" --enable RT2800USB_UNKNOWN
+
+          # USB Arsenal / HID Gadget qua ConfigFS (không bật USB_G_HID để tránh xung đột Android)
+          "$SC" --file "$CFG" --enable USB_SUPPORT
+          "$SC" --file "$CFG" --enable USB_GADGET
+          "$SC" --file "$CFG" --enable USB_CONFIGFS
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_F_HID
+          "$SC" --file "$CFG" --enable USB_F_HID
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_MASS_STORAGE
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_RNDIS
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_ECM
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_NCM
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_ACM
+          "$SC" --file "$CFG" --enable USB_CONFIGFS_SERIAL
+          "$SC" --file "$CFG" --enable HIDRAW
+          "$SC" --file "$CFG" --enable USB_HIDDEV
+
+          # Bluetooth RFCOMM / HIDP / USB BT adapter
+          "$SC" --file "$CFG" --enable BT
+          "$SC" --file "$CFG" --enable BT_BREDR
+          "$SC" --file "$CFG" --enable BT_RFCOMM
+          "$SC" --file "$CFG" --enable BT_RFCOMM_TTY
+          "$SC" --file "$CFG" --enable BT_HIDP
+          "$SC" --file "$CFG" --enable BT_HCIUART
+          "$SC" --file "$CFG" --module BT_HCIBTUSB
+
+          # Networking / Chroot / MITM / Mana
+          "$SC" --file "$CFG" --enable SYSVIPC
+          "$SC" --file "$CFG" --enable NAMESPACES
+          "$SC" --file "$CFG" --enable IPC_NS
+          "$SC" --file "$CFG" --enable OVERLAY_FS
+          "$SC" --file "$CFG" --enable TUN
+          "$SC" --file "$CFG" --enable VETH
+          "$SC" --file "$CFG" --enable BRIDGE
+          "$SC" --file "$CFG" --enable NF_NAT
+          "$SC" --file "$CFG" --enable NF_NAT_IPV4
+
+          make -C kernel O=out ARCH=arm64 olddefconfig
+
+          echo "=== Kiểm tra các flag NetHunter sau olddefconfig ==="
+          grep -E "^(CONFIG_MODULES|CONFIG_CFG80211|CONFIG_CFG80211_WEXT|CONFIG_MAC80211|CONFIG_USB_CONFIGFS|CONFIG_USB_CONFIGFS_F_HID|CONFIG_USB_F_HID|CONFIG_BT_RFCOMM|CONFIG_ATH9K_HTC|CONFIG_RTL8187)=" "$CFG" || true
+
+          for req in CONFIG_MODULES CONFIG_CFG80211 CONFIG_MAC80211 CONFIG_USB_CONFIGFS CONFIG_USB_CONFIGFS_F_HID; do
+            if ! grep -qE "^${req}=(y|m)$" "$CFG"; then
+              echo "::error::Flag bắt buộc '$req' đã bị tắt sau olddefconfig. Kiểm tra lại dependency của nhánh kernel này."
+              exit 1
+            fi
+          done
+
+      - name: Build kernel & in-tree modules
+        run: |
+          set -euo pipefail
+          make -C kernel -j"$(nproc)" O=out \
+            ARCH="$ARCH" \
+            SUBARCH="$SUBARCH" \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            CC="ccache ${CROSS_COMPILE}gcc" \
+            HOSTCFLAGS="-fcommon -Wno-error" \
+            KCFLAGS="-Wno-error"
+
+          make -C kernel -j"$(nproc)" O=out \
+            ARCH="$ARCH" \
+            SUBARCH="$SUBARCH" \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            CC="ccache ${CROSS_COMPILE}gcc" \
+            HOSTCFLAGS="-fcommon -Wno-error" \
+            KCFLAGS="-Wno-error" \
+            modules_prepare
+
+          rm -rf mod_out
+          mkdir -p mod_out
+          make -C kernel -j"$(nproc)" O=out \
+            ARCH="$ARCH" \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            INSTALL_MOD_PATH="${GITHUB_WORKSPACE}/mod_out" \
+            INSTALL_MOD_STRIP=1 \
+            modules_install
+
+          KVER="$(cat kernel/out/include/config/kernel.release)"
+          echo "KVER=$KVER" >> "$GITHUB_ENV"
+          echo "Built kernel release: $KVER"
+
+      - name: Clone & build rtl8812au external module
+        env:
+          RTL_REF: ${{ inputs.rtl8812au_ref }}
+        run: |
+          set -euo pipefail
+          git clone --depth=1 -b "$RTL_REF" https://github.com/aircrack-ng/rtl8812au.git rtl8812au
+          echo "RTL_SHA=$(git -C rtl8812au rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+          cd rtl8812au
+          if grep -q "CONFIG_PLATFORM_I386_PC" Makefile; then
+            sed -i 's/CONFIG_PLATFORM_I386_PC = y/CONFIG_PLATFORM_I386_PC = n/g' Makefile
+          fi
+          if grep -q "CONFIG_PLATFORM_ARM64_RPI" Makefile; then
+            sed -i 's/CONFIG_PLATFORM_ARM64_RPI = n/CONFIG_PLATFORM_ARM64_RPI = y/g' Makefile
+          fi
+          if grep -q "CONFIG_RTW_DEBUG" Makefile; then
+            sed -i 's/CONFIG_RTW_DEBUG = y/CONFIG_RTW_DEBUG = n/g' Makefile
+          fi
+
+          make -j"$(nproc)" \
+            ARCH="$ARCH" \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            CC="ccache ${CROSS_COMPILE}gcc" \
+            KSRC="${GITHUB_WORKSPACE}/kernel/out" \
+            KVER="$KVER" \
+            USER_EXTRA_CFLAGS="-Wno-error -Wno-date-time -Wno-misleading-indentation -Wno-address" \
+            modules
+
+          shopt -s nullglob
+          KO_FILES=(*.ko)
+          if [ "${#KO_FILES[@]}" -eq 0 ]; then
+            echo "::error::Không sinh ra file .ko nào từ rtl8812au."
+            exit 1
+          fi
+
+          ${CROSS_COMPILE}strip --strip-debug "${KO_FILES[@]}" || true
+
+          # Kiểm tra vermagic khớp hoàn toàn với kernelrelease vừa build
+          FIRST_KO="${KO_FILES[0]}"
+          VERMAGIC="$(modinfo -F vermagic "$FIRST_KO" 2>/dev/null || strings "$FIRST_KO" | grep -m1 '^vermagic=' | cut -d= -f2-)"
+          echo "rtl8812au vermagic: $VERMAGIC"
+          case "$VERMAGIC" in
+            "${KVER} "*)
+              echo "vermagic khớp kernelrelease ($KVER)"
+              ;;
+            *)
+              echo "::error::vermagic ($VERMAGIC) KHÔNG khớp KVER ($KVER)!"
+              exit 1
+              ;;
+          esac
+          echo "RTL_VERMAGIC=$VERMAGIC" >> "$GITHUB_ENV"
+
+          echo "=== ccache stats ==="
+          ccache -s || true
+
+      - name: Package AnyKernel3 zip & build metadata
+        env:
+          KERNEL_REPO: ${{ inputs.kernel_repo }}
+          KERNEL_BRANCH: ${{ inputs.kernel_branch }}
+          DEFCONFIG: ${{ inputs.defconfig }}
+          RTL_REF: ${{ inputs.rtl8812au_ref }}
+        run: |
+          set -euo pipefail
+          DIST_DIR="${GITHUB_WORKSPACE}/dist"
+          MOD_DEST="${GITHUB_WORKSPACE}/AnyKernel3/modules/vendor/lib/modules"
+          rm -rf "$DIST_DIR" "$MOD_DEST"
+          mkdir -p "$DIST_DIR" "$MOD_DEST"
+
+          # Chọn ảnh kernel phù hợp với sdm660/wayne
+          if [ -f "kernel/out/arch/arm64/boot/Image.gz-dtb" ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+            KERNEL_IMG="Image.gz-dtb"
+          elif [ -f "kernel/out/arch/arm64/boot/Image.gz" ]; then
+            cp kernel/out/arch/arm64/boot/Image.gz AnyKernel3/
+            find kernel/out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cp {} AnyKernel3/ \; || true
+            KERNEL_IMG="Image.gz (+ dtb)"
+          else
+            echo "::error::Không tìm thấy Image.gz-dtb hoặc Image.gz sau khi build!"
+            exit 1
+          fi
+
+          # Gom tất cả module .ko (trong nhân + rtl8812au)
+          find mod_out -type f -name "*.ko" -exec cp {} "$MOD_DEST/" \;
+          cp rtl8812au/*.ko "$MOD_DEST/"
+
+          # Xuất riêng rtl8812au .ko ra dist để tiện nạp thủ công nếu cần
+          cp rtl8812au/*.ko "$DIST_DIR/"
+
+          # Tạo gói AnyKernel3
+          ZIP_NAME="NetHunter-wayne-LOS18.1-${RELEASE_TAG}.zip"
+          (
+            cd AnyKernel3
+            zip -r9 "${DIST_DIR}/${ZIP_NAME}" . -x ".git*" "README.md" "*placeholder"
+          )
+
+          # Lưu thông tin build & cấu hình chính để đưa vào Release Notes
+          {
+            echo "## NetHunter Full Kernel — Xiaomi Mi 6X (\`wayne\`) / LineageOS 18.1"
+            echo ""
+            echo "- **Release tag:** \`${RELEASE_TAG}\`"
+            echo "- **Kernel:** \`${KERNEL_REPO}\` (\`${KERNEL_BRANCH}\` @ \`${KERNEL_SHA}\`)"
+            echo "- **Defconfig:** \`${DEFCONFIG}\`"
+            echo "- **Kernel release (\`KVER\`):** \`${KVER}\`"
+            echo "- **Kernel image:** \`${KERNEL_IMG}\`"
+            echo "- **rtl8812au:** \`${RTL_REF}\` @ \`${RTL_SHA}\`"
+            echo "- **rtl8812au vermagic:** \`${RTL_VERMAGIC}\`"
+            echo ""
+            echo "### Các module \`.ko\` đã đóng gói trong \`/vendor/lib/modules/\`"
+            find "$MOD_DEST" -maxdepth 1 -type f -name "*.ko" -printf "- \`%f\`\n" | sort
+            echo ""
+            echo "### Các config NetHunter đã bật"
+            echo "\`\`\`ini"
+            grep -E "^(CONFIG_CFG80211|CONFIG_CFG80211_WEXT|CONFIG_MAC80211|CONFIG_USB_CONFIGFS|CONFIG_USB_CONFIGFS_F_HID|CONFIG_USB_F_HID|CONFIG_USB_CONFIGFS_MASS_STORAGE|CONFIG_USB_CONFIGFS_RNDIS|CONFIG_BT_RFCOMM|CONFIG_ATH9K_HTC|CONFIG_RTL8187|CONFIG_RT2800USB|CONFIG_RTL8XXXU)=" kernel/out/.config | sort
+            echo "\`\`\`"
+            echo ""
+            echo "### Lưu ý hoàn thiện Full-Function trên Mi 6X"
+            echo "- Backup \`boot\` trong Recovery trước khi flash \`${ZIP_NAME}\`."
+            echo "- Sau khi flash, cài **NetHunter App / KeX** và giải nén **Kali NetHunter Full chroot** tương ứng Android 11 để dùng đủ KeX, USB Arsenal và công cụ pentest."
+            echo "- Nạp thử module Wi-Fi rời: \`insmod /vendor/lib/modules/88XXau.ko\` rồi kiểm tra \`dmesg | tail -n 20\` và \`iw dev\`."
+          } > "${DIST_DIR}/BUILD_INFO.txt"
+
+          # Dọn source nặng trước khi tạo SHA256 và upload
+          rm -rf kernel mod_out rtl8812au
+
+          (
+            cd "$DIST_DIR"
+            find . -maxdepth 1 -type f ! -name "SHA256SUMS.txt" -exec sha256sum {} + | sort > SHA256SUMS.txt
+          )
+          ls -lh "$DIST_DIR"
+
+      - name: Upload Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetHunter-wayne-LOS18.1-${{ env.RELEASE_TAG }}
+          path: dist/
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_PRE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+            gh release edit "$RELEASE_TAG" --notes-file dist/BUILD_INFO.txt
+          else
+            ARGS=(--title "NetHunter Kernel wayne (LOS 18.1) - ${RELEASE_TAG}" --notes-file dist/BUILD_INFO.txt)
+            if [ "$IS_PRE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" dist/* "${ARGS[@]}"
+          fi
