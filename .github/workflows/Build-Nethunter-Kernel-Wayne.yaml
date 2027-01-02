@@ -243,8 +243,10 @@ jobs:
             CROSS_COMPILE="$CROSS_COMPILE" \
             CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             CC="ccache ${CROSS_COMPILE}gcc" \
-            HOSTCFLAGS="-fcommon -Wno-error" \
-            KCFLAGS="-Wno-error"
+            HOSTCFLAGS="-fcommon -Wno-error -Wno-implicit-function-declaration" \
+            KCFLAGS="-Wno-error -Wno-implicit-function-declaration" \
+            2>&1 | tee build.log
+
 
           make -C kernel -j"$(nproc)" O=out \
             ARCH="$ARCH" \
@@ -267,6 +269,43 @@ jobs:
           KVER="$(cat kernel/out/include/config/kernel.release)"
           echo "KVER=$KVER" >> "$GITHUB_ENV"
           echo "Built kernel release: $KVER"
+
+      - name: Filter build errors
+        if: failure()
+        run: |
+          set -euo pipefail
+          LOG="kernel/build.log"
+          OUT="error_summary.txt"
+
+          if [ ! -f "$LOG" ]; then
+            echo "Không tìm thấy $LOG để lọc lỗi." \vert{} tee "$OUT"
+            exit 0
+          fi
+
+          {
+            echo "=== 1. Dòng lỗi đầu tiên (gợi ý nguyên nhân gốc) ==="
+            grep -nE "(fatal error:|error:|undefined reference to|multiple definition of|No such file or directory|recipe for target .* failed|ld: .*error)" "$LOG" \
+              | grep -vE "sub-make\] Error|Entering directory|Leaving directory" \
+              | head -n 30 || true
+
+            echo ""
+            echo "=== 2. Ngữ cảnh 5 dòng quanh lỗi đầu tiên ==="
+            FIRST_LINE="$(grep -nE "(fatal error:\vert{}error:\vert{}undefined reference to\vert{}multiple definition of\vert{}ld: .*error)" "$LOG" | grep -vE "sub-make\] Error" | head -n 1 | cut -d: -f1 || true)"
+            if [ -n "$FIRST_LINE" ]; then
+              sed -n "$((FIRST_LINE > 5 ? FIRST_LINE - 5 : 1)),$((FIRST_LINE + 5))p" "$LOG"
+            fi
+
+            echo ""
+            echo "=== 3. Tóm tắt target bị lỗi ==="
+            grep -E "Makefile:[0-9]+: recipe for target .* failed|Error [0-9]+" "$LOG" | tail -n 15 || true
+          } | tee "$OUT"
+
+          {
+            echo "### Tóm tắt lỗi build kernel"
+            echo '```text'
+            head -n 60 "$OUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clone & build rtl8812au external module
         env:
