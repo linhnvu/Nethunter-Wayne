@@ -124,10 +124,15 @@ jobs:
           if [ -d patches ]; then
             shopt -s nullglob
             for p in patches/*.patch; do
+              if [ ! -f "$p" ]; then
+                echo "::warning::Bỏ qua symlink patch hỏng hoặc không tồn tại: $p"
+                continue
+              fi
               echo "Applying patch: $p"
-              git -C kernel apply --whitespace=nowarn "$p"
+              git -C kernel apply --whitespace=nowarn "$PWD/$p"
             done
           fi
+
 
       - name: Generate & configure NetHunter Full defconfig
         env:
