@@ -147,13 +147,7 @@ jobs:
               exit 1
             }
 
-          make O=out \
-            ARCH=arm64 \ 
-            CC=clang \ 
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            INSTALL_MOD_PATH=../modules_out \
-            modules_install
+                    make O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- INSTALL_MOD_PATH=../modules_out modules_install
 
       - name: Đóng gói AnyKernel3 cho wayne
         run: |
