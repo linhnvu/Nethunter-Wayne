@@ -21,7 +21,7 @@ jobs:
       - name: Cài đặt gói phụ thuộc
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses-dev python2 python3 unzip wget zip zstd binutils-arm-linux-gnueabi binutils-aarch64-linux-gnu
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses-dev python2 python3 unzip wget zip zstd binutils-arm-linux-gnueabi binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
       - name: Tải mã nguồn Kernel LineageOS 18.1 (sdm660)
         run: |
@@ -148,7 +148,8 @@ jobs:
             }
 
           make O=out \
-            ARCH=arm64 \
+            ARCH=arm64 \ 
+            CC=clang \ 
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             INSTALL_MOD_PATH=../modules_out \
