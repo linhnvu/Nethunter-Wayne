@@ -187,13 +187,14 @@ make O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_AR
           cd anykernel
           zip -r9 ../Wayne-Lineage18.1-CustomKernel-$(date +%Y%m%d).zip * -x .git README.md *placeholder
 
-      - name: Đóng gói Module Magisk (Driver ath9k_htc.ko + Firmware TL-WN722N v1)
+            - name: Đóng gói Module Magisk (Driver ath9k_htc.ko + Firmware TL-WN722N v1)
         run: |
           mkdir -p magisk_fw/META-INF/com/google/android
           mkdir -p magisk_fw/system/vendor/firmware/ath9k_htc
           mkdir -p magisk_fw/modules
 
-          curl -sL https://raw.githubusercontent.com/topjohnwu/Magisk/master/scripts/module_installer.sh -o magisk_fw/META-INF/com/google/android/update-binary
+          # Tải script cài đặt chuẩn của Magisk
+          curl -fSL https://raw.githubusercontent.com/topjohnwu/Magisk/master/scripts/module_installer.sh -o magisk_fw/META-INF/com/google/android/update-binary
           echo "#MAGISK" > magisk_fw/META-INF/com/google/android/updater-script
 
           cat << 'EOF' > magisk_fw/module.prop
@@ -205,28 +206,32 @@ make O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_AR
           description=Tự động nạp ath9k_htc.ko và firmware htc_9271.fw cho Xiaomi Mi 6X
           EOF
 
-          # Copy toàn bộ các file .ko (ath9k_htc.ko và các module phụ thuộc nếu có) vào gói Magisk
-          find modules_out -name "*.ko" -exec cp {} magisk_fw/modules/ \;
+          # Tìm và copy toàn bộ file .ko (tìm cả ở modules_out lẫn kernel/out để chắc chắn không sót)
+          find modules_out kernel/out -name "*.ko" -exec cp {} magisk_fw/modules/ \; 2>/dev/null || true
 
-          # Tạo script tự động nạp module khi Android khởi động xong
+          # Tạo script tự động nạp module theo đúng thứ tự phụ thuộc khi Android khởi động xong
           cat << 'EOF' > magisk_fw/service.sh
           #!/system/bin/sh
           MODDIR=${0%/*}
           until [ "$(getprop sys.boot_completed)" = "1" ]; do
             sleep 2
           done
+          for mod in ath.ko ath9k_hw.ko ath9k_common.ko ath9k_htc.ko; do
+            [ -f "$MODDIR/modules/$mod" ] && insmod "$MODDIR/modules/$mod"
+          done
           for ko in "$MODDIR"/modules/*.ko; do
-            [ -f "$ko" ] && insmod "$ko"
+            [ -f "$ko" ] && insmod "$ko" 2>/dev/null
           done
           EOF
           chmod 755 magisk_fw/service.sh
 
-          # Tải firmware chính chủ AR9271 từ kernel.org
-          curl -sL https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/80b5ff642d9535024d7dd07fb25da420f4ea0ba7/ath9k_htc/htc_9271-1.4.0.fw?format=TEXT -o magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
+          # Tải firmware AR9271 và giải mã Base64 sang file nhị phân chuẩn
+          curl -fSL "https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/80b5ff642d9535024d7dd07fb25da420f4ea0ba7/ath9k_htc/htc_9271-1.4.0.fw?format=TEXT" | base64 -d > magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
           cp magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw magisk_fw/system/vendor/firmware/htc_9271.fw
 
           cd magisk_fw
           zip -r9 ../Magisk-TL-WN722N-v1-Driver-Firmware.zip *
+
 
 
       - name: Upload Tất Cả Artifacts
