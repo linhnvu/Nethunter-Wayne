@@ -51,7 +51,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-            - name: Prepare AnyKernel3 & free disk space
+      - name: Prepare AnyKernel3 & free disk space
         run: |
           set -euo pipefail
           if [ ! -f "AnyKernel3/anykernel.sh" ]; then
