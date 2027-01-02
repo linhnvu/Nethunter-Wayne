@@ -187,7 +187,7 @@ jobs:
           cd anykernel
           zip -r9 ../Wayne-Lineage18.1-CustomKernel-$(date +%Y%m%d).zip * -x .git README.md *placeholder
 
-            - name: Đóng gói Module Magisk (Driver ath9k_htc.ko + Firmware TL-WN722N v1)
+      - name: Đóng gói Module Magisk (Driver ath9k_htc.ko + Firmware TL-WN722N v1)
         run: |
           mkdir -p magisk_fw/META-INF/com/google/android
           mkdir -p magisk_fw/system/vendor/firmware/ath9k_htc
