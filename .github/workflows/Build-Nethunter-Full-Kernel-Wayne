@@ -1,4 +1,4 @@
-name: Build NetHunter Full Kernel (wayne - LOS 18.1)
+nam: Build NetHunter Full Kernel (wayne - LOS 18.1)
 
 on:
   workflow_dispatch:
