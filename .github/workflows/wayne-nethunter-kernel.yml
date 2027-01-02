@@ -192,7 +192,7 @@ jobs:
           mkdir -p magisk_fw/system/vendor/firmware/ath9k_htc
           mkdir -p magisk_fw/modules
 
-          curl -sL https://githubusercontent.com -o magisk_fw/META-INF/com/google/android/update-binary
+          curl -sL https://raw.githubusercontent.com/topjohnwu/Magisk/master/scripts/module_installer.sh -o magisk_fw/META-INF/com/google/android/update-binary
           echo "#MAGISK" > magisk_fw/META-INF/com/google/android/updater-script
 
           cat << 'EOF' > magisk_fw/module.prop
@@ -221,7 +221,7 @@ jobs:
           chmod 755 magisk_fw/service.sh
 
           # Tải firmware chính chủ AR9271 từ kernel.org
-          curl -sL https://kernel.org -o magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
+          curl -sL https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/80b5ff642d9535024d7dd07fb25da420f4ea0ba7/ath9k_htc/htc_9271-1.4.0.fw?format=TEXT -o magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw
           cp magisk_fw/system/vendor/firmware/ath9k_htc/htc_9271-1.4.0.fw magisk_fw/system/vendor/firmware/htc_9271.fw
 
           cd magisk_fw
